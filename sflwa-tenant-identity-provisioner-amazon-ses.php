@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SFLWA Identity & Tenant Provisioner for Amazon SES
  * Description:       Automated multi-tenant onboarding for Amazon SES with isolated tenant identity bindings, IAM access generation, DKIM DNS output, and native tenant status reporting.
- * Version:           1.3.2
+ * Version:           1.3.3
  * Author:            South Florida Web Advisors
  * Author URI:        https://southfloridawebadvisors.com/
  * Text Domain:       sflwa-tenant-identity-provisioner-amazon-ses
@@ -63,12 +63,13 @@ class SFLWA_SES_Tenant_Provisioner {
             return;
         }
 
-        wp_register_script('sflwa-stp-script', false, [], '1.3.1', true);
+        wp_register_script('sflwa-stp-script', false, [], '1.3.3', true);
         wp_enqueue_script('sflwa-stp-script');
         
         $custom_js = "
         function sflwaStpCopyText(elementId, button) {
-            var text = document.getElementById(elementId).innerText;
+            var el = document.getElementById(elementId);
+            var text = el.innerText || el.textContent;
             navigator.clipboard.writeText(text).then(function() {
                 var oldText = button.innerText;
                 button.innerText = 'Copied!';
@@ -137,7 +138,7 @@ class SFLWA_SES_Tenant_Provisioner {
                 update_option($this->option_key, $accounts);
             }
 
-            wp_safe_redirect(admin_url('admin.php?page=sflwa-tenant-identity-provisioner-amazon-ses&message=account_deleted'));
+            wp_safe_redirect(admin_url('admin.php?page=sflwa-tenant-identity-provisioner-amazon-ses-settings&message=account_deleted'));
             exit;
         }
     }
@@ -252,7 +253,12 @@ class SFLWA_SES_Tenant_Provisioner {
                                 <th scope="row"><label for="selected_account">Target AWS Account</label></th>
                                 <td>
                                     <select name="selected_account" id="selected_account" style="width: 100%; max-width: 400px;">
-                                        <?php foreach ($accounts as $acc): ?>
+                                        <?php 
+                                        uasort($accounts, function($a, $b) {
+                                            return strcasecmp($a['label'], $b['label']);
+                                        });
+                                        foreach ($accounts as $acc): 
+                                        ?>
                                             <option value="<?php echo esc_attr($acc['id']); ?>"><?php echo esc_html($acc['label'] . ' (' . $acc['config_set'] . ')'); ?></option>
                                         <?php endforeach; ?>
                                     </select>
@@ -273,8 +279,20 @@ class SFLWA_SES_Tenant_Provisioner {
                         <table class="widefat striped">
                             <tr><th style="width: 220px;">Tenant Name</th><td><code><?php echo esc_html($results['tenant_name']); ?></code></td></tr>
                             <tr><th>IAM User</th><td><code><?php echo esc_html($results['iam_user']); ?></code></td></tr>
-                            <tr><th>Access Key ID</th><td><strong><code><?php echo esc_html($results['access_key_id']); ?></code></strong></td></tr>
-                            <tr><th>Secret Access Key</th><td><strong><code><?php echo esc_html($results['secret_key']); ?></code></strong></td></tr>
+                            <tr>
+                                <th>Access Key ID</th>
+                                <td>
+                                    <strong id="cred_access_key"><?php echo esc_html($results['access_key_id']); ?></strong>
+                                    <button type="button" class="button button-small" onclick="sflwaStpCopyText('cred_access_key', this)" style="margin-left: 10px;">Copy Key ID</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Secret Access Key</th>
+                                <td>
+                                    <strong id="cred_secret_key"><?php echo esc_html($results['secret_key']); ?></strong>
+                                    <button type="button" class="button button-small" onclick="sflwaStpCopyText('cred_secret_key', this)" style="margin-left: 10px;">Copy Secret</button>
+                                </td>
+                            </tr>
                             <tr><th>Configuration Set</th><td><code><?php echo esc_html($results['config_set']); ?></code></td></tr>
                         </table>
                     </div>
@@ -310,8 +328,11 @@ class SFLWA_SES_Tenant_Provisioner {
                     </div>
 
                     <div class="card" style="max-width: 900px; margin-top: 20px; padding: 20px;">
-                        <h2>3. WordPress Tenant Header Snippet</h2>
-                        <pre id="wp_snippet_code" style="background: #23282d; color: #68de7c; padding: 15px; border-radius: 4px; font-family: monospace;"><?php echo esc_html($results['wp_snippet']); ?></pre>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                            <h2 style="margin: 0;">3. WordPress Tenant Header Snippet</h2>
+                            <button type="button" class="button button-small" onclick="sflwaStpCopyText('wp_snippet_code', this)">Copy Snippet</button>
+                        </div>
+                        <pre id="wp_snippet_code" style="background: #23282d; color: #68de7c; padding: 15px; border-radius: 4px; font-family: monospace; overflow-x: auto; margin: 0;"><?php echo esc_html($results['wp_snippet']); ?></pre>
                     </div>
                 <?php endif; ?>
             <?php endif; ?>
@@ -332,7 +353,11 @@ class SFLWA_SES_Tenant_Provisioner {
             <?php if (empty($accounts)): ?>
                 <div class="notice notice-warning"><p>No AWS Accounts configured yet.</p></div>
             <?php else: ?>
-                <?php foreach ($accounts as $acc): 
+                <?php 
+                uasort($accounts, function($a, $b) {
+                    return strcasecmp($a['label'], $b['label']);
+                });
+                foreach ($accounts as $acc): 
                     $tenants_data = $this->sflwa_stp_fetch_tenant_stats($acc);
                 ?>
                     <h2 style="margin-top: 30px; border-bottom: 2px solid #23282d; padding-bottom: 8px;">
@@ -497,6 +522,13 @@ class SFLWA_SES_Tenant_Provisioner {
             ]);
 
             $iamClient->createUser(['UserName' => $iam_user]);
+            
+            // Attach managed AmazonSESFullAccess policy
+            $iamClient->attachUserPolicy([
+                'UserName'  => $iam_user,
+                'PolicyArn' => 'arn:aws:iam::aws:policy/AmazonSESFullAccess',
+            ]);
+
             $iamClient->addUserToGroup([
                 'GroupName' => $this->fixed_iam_group,
                 'UserName'  => $iam_user,
