@@ -3,7 +3,7 @@ Contributors: sflwa
 Tags: aws, ses, amazon ses, multi-tenant, dkim
 Requires at least: 5.8
 Tested up to: 7.0
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,6 +96,22 @@ This plugin integrates directly with Amazon Web Services (AWS) via official API 
 3. **AWS Settings Page:** Management panel for saved parent AWS accounts and configuration set defaults.
 
 == Changelog ==
+
+= 1.3.3 =
+* Feature: Added one-click copy buttons for IAM Access Key ID and Secret Access Key upon tenant provisioning.
+* Feature: Added dedicated copy button for the WordPress `X-SES-TENANT` mail header snippet.
+* Security & Permissions: Automatically attach `AmazonSESFullAccess` managed IAM policy to newly provisioned tenant users to ensure broad compatibility with third-party SMTP plugins.
+* Usability: Implemented case-insensitive alphabetical sorting (`uasort`) for AWS Account dropdowns and statistics views.
+
+= 1.3.2 =
+* Fix: Resolved admin menu slug collisions across primary and submenu items to maintain full compliance with WordPress Plugin Review Guidelines.
+* Optimization: Standardized distribution archiving and pruned unused AWS SDK dependencies to significantly reduce SVN repository package size.
+* Core: Refactored option key storage and legacy data migration checks for improved database handling.
+
+= 1.3.1 =
+* Feature: Added one-click copy buttons for short host, FQDN, and target values on generated DKIM CNAME DNS records.
+* UI: Enqueued dedicated admin inline JavaScript (`sflwa-stp-script`) for seamless clipboard copying interactions.
+* Usability: Visual feedback added to copy buttons showing temporary success states upon user interaction.
 
 = 1.3.0 =
 * Security & Standards: Fixed output escaping, input unslashing, global scope variable naming, and script enqueue parameters per Plugin Check guidelines.
